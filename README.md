@@ -6,6 +6,8 @@ A free, open-source, native screen recorder for macOS. It's written in Swift wit
 
 <p align="center"><img src="docs/screenshot.png" width="520" alt="Clip's main window"></p>
 
+<p align="center"><img src="docs/demo.gif" width="760" alt="A recording made with Clip: native Retina resolution keeps code sharp"><br><sub>Recorded with Clip at native resolution: text stays sharp.</sub></p>
+
 ## Features
 
 - **Full Screen, Window or Area** capture. Area supports aspect presets: Free, 16:9, 9:16, 1:1 and 4:3.
