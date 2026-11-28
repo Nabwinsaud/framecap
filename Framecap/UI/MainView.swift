@@ -42,7 +42,7 @@ struct MainView: View {
             Spacer().frame(width: 66)   // traffic lights
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable().frame(width: 20, height: 20)
-            Text("Clip").font(.headline)
+            Text("Framecap").font(.headline)
             Spacer()
             IconButton(icon: "folder", help: "Open recordings folder") {
                 NSWorkspace.shared.open(Recorder.folder)

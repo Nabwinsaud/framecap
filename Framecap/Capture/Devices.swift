@@ -54,7 +54,7 @@ extension NSScreen {
 @MainActor
 extension NSPanel {
     /// Borderless floating panel that never steals focus, stays on every Space
-    /// and over full-screen apps, and doesn't hide when Clip is in the background.
+    /// and over full-screen apps, and doesn't hide when Framecap is in the background.
     static func overlay(size: CGSize, level: NSWindow.Level, interactive: Bool) -> NSPanel {
         let panel = NSPanel(contentRect: NSRect(origin: .zero, size: size),
                             styleMask: [.borderless, .nonactivatingPanel],

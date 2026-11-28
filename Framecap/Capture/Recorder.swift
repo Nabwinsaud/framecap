@@ -66,7 +66,7 @@ final class Recorder: ObservableObject {
 
     static let folder: URL = {
         let url = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Clip", isDirectory: true)
+            .appendingPathComponent("Framecap", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }()
@@ -181,7 +181,7 @@ final class Recorder: ObservableObject {
             phase = .idle
             needsScreenPermission = (error as NSError).code == SCStreamError.Code.userDeclined.rawValue
             lastError = needsScreenPermission
-                ? "Clip needs Screen Recording permission. Turn it on, then quit and reopen Clip."
+                ? "Framecap needs Screen Recording permission. Turn it on, then quit and reopen Framecap."
                 : error.localizedDescription
             MainWindow.show()
         }
@@ -308,8 +308,8 @@ final class Recorder: ObservableObject {
         let bubbleID = camera.isVisible ? camera.windowID : nil
         let keep = content.windows.filter { $0.windowID == bubbleID }
 
-        // Hide all of Clip's own windows (now and any opened later) except the camera bubble.
-        func hidingClip(on display: SCDisplay) -> SCContentFilter {
+        // Hide all of Framecap's own windows (now and any opened later) except the camera bubble.
+        func hidingOwnWindows(on display: SCDisplay) -> SCContentFilter {
             if let app = content.applications.first(where: { $0.processID == me }) {
                 return SCContentFilter(display: display, excludingApplications: [app], exceptingWindows: keep)
             }
@@ -327,12 +327,12 @@ final class Recorder: ObservableObject {
             guard let d = content.displays.first(where: { $0.displayID == id }) ?? content.displays.first
             else { throw RecorderError.noDisplay }
             display = d
-            filter = hidingClip(on: d)
+            filter = hidingOwnWindows(on: d)
         case .area:
             guard let area, let d = content.displays.first(where: { $0.displayID == area.displayID }),
                   let screen = NSScreen.with(id: area.displayID) else { throw RecorderError.noDisplay }
             display = d
-            filter = hidingClip(on: d)
+            filter = hidingOwnWindows(on: d)
             let f = screen.frame
             crop = CGRect(x: area.rect.minX - f.minX, y: f.maxY - area.rect.maxY,
                           width: area.rect.width, height: area.rect.height)

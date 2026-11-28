@@ -160,7 +160,7 @@ final class CameraBubble: ObservableObject {
 /// thread never blocks and start/stop/switch can't run out of order.
 private final class CameraSession: @unchecked Sendable {
     let session = AVCaptureSession()
-    private let queue = DispatchQueue(label: "Clip.camera")
+    private let queue = DispatchQueue(label: "Framecap.camera")
     private var currentID: String?   // queue only
 
     func start(deviceID: String, then done: @escaping @MainActor @Sendable () -> Void) {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct ClipApp: App {
+struct FramecapApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var camera: CameraBubble
     @StateObject private var recorder: Recorder
@@ -13,7 +13,7 @@ struct ClipApp: App {
     }
 
     var body: some Scene {
-        Window("Clip", id: "main") {
+        Window("Framecap", id: "main") {
             MainView()
                 .environmentObject(recorder)
                 .environmentObject(camera)
@@ -41,13 +41,13 @@ private struct MenuBarMenu: View {
             Button(recorder.phase == .paused ? "Resume" : "Pause") { recorder.togglePause() }
         }
         Divider()
-        Button("Show Clip") {
+        Button("Show Framecap") {
             openWindow(id: "main")
             NSApp.activate()
         }
         Button("Open Recordings Folder") { NSWorkspace.shared.open(Recorder.folder) }
         Divider()
-        Button("Quit Clip") { NSApp.terminate(nil) }
+        Button("Quit Framecap") { NSApp.terminate(nil) }
     }
 }
 

@@ -19,6 +19,6 @@ jobs:
 
       - name: Verify bundle
         run: |
-          lipo -archs build/Clip.app/Contents/MacOS/Clip
-          plutil -lint build/Clip.app/Contents/Info.plist
-          codesign --verify --deep --strict build/Clip.app
+          lipo -archs build/Framecap.app/Contents/MacOS/Framecap
+          plutil -lint build/Framecap.app/Contents/Info.plist
+          codesign --verify --deep --strict build/Framecap.app

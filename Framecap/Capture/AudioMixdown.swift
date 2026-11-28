@@ -24,7 +24,7 @@ enum AudioMixdown {
         private let reader: AVAssetReader
         private let writer: AVAssetWriter
         private let pairs: [(AVAssetReaderOutput, AVAssetWriterInput)]
-        private let queue = DispatchQueue(label: "Clip.mixdown")
+        private let queue = DispatchQueue(label: "Framecap.mixdown")
         private var finished: [Bool]   // queue only
 
         init(asset: AVAsset, video: AVAssetTrack, hint: CMFormatDescription?,

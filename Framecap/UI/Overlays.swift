@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Floating pill shown while recording: timer, pause/resume, stop, discard.
-/// Excluded from the recording like all of Clip's windows.
+/// Excluded from the recording like all of Framecap's windows.
 @MainActor
 final class ControlBar {
     private var panel: NSPanel?

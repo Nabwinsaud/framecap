@@ -1,4 +1,4 @@
-// Renders Clip's 1024×1024 app icon: dark squircle, capture-frame corners, glowing record dot.
+// Renders Framecap's 1024×1024 app icon: dark squircle, capture-frame corners, glowing record dot.
 // Usage: swift scripts/render-icon.swift out.png
 import AppKit
 

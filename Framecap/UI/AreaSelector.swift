@@ -268,7 +268,7 @@ private struct PickerChipStyle: ButtonStyle {
 }
 
 /// Thin dotted frame around the area while recording. Click-through, and as one of
-/// Clip's own windows it never appears in the video.
+/// Framecap's own windows it never appears in the video.
 @MainActor
 final class RecordingFrame {
     private let panel: NSPanel = {

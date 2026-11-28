@@ -19,7 +19,7 @@ enum HotKey {
             return noErr
         }, 1, &spec, nil, nil)
 
-        let id = EventHotKeyID(signature: OSType(0x434C_4950), id: 1)   // 'CLIP'
+        let id = EventHotKeyID(signature: OSType(0x4643_4150), id: 1)   // 'FCAP'
         RegisterEventHotKey(UInt32(kVK_ANSI_R), UInt32(optionKey | cmdKey), id,
                             GetApplicationEventTarget(), 0, &hotKeyRef)
     }

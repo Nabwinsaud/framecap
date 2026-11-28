@@ -30,7 +30,7 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
     var onStreamStopped: (@Sendable (Error) -> Void)?
     var hasTwoAudioTracks: Bool { systemInput != nil && micInput != nil }
 
-    private let queue = DispatchQueue(label: "Clip.capture", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "Framecap.capture", qos: .userInteractive)
     private let url: URL
     private let writer: AVAssetWriter
     private let videoInput: AVAssetWriterInput

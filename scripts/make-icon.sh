@@ -7,7 +7,7 @@ TMP=$(mktemp -d)
 swift scripts/render-icon.swift "$TMP/icon_1024.png"
 
 SET="$TMP/AppIcon.iconset"
-CAT=Clip/Resources/Assets.xcassets/AppIcon.appiconset
+CAT=Framecap/Resources/Assets.xcassets/AppIcon.appiconset
 mkdir -p "$SET" "$CAT"
 
 for s in 16 32 128 256 512; do
@@ -34,7 +34,7 @@ cat > "$CAT/Contents.json" <<'EOF'
   "info" : { "author" : "xcode", "version" : 1 }
 }
 EOF
-printf '{\n  "info" : { "author" : "xcode", "version" : 1 }\n}\n' > Clip/Resources/Assets.xcassets/Contents.json
+printf '{\n  "info" : { "author" : "xcode", "version" : 1 }\n}\n' > Framecap/Resources/Assets.xcassets/Contents.json
 
 cp "$TMP/icon_1024.png" Config/AppIcon-1024.png
 rm -rf "$TMP"

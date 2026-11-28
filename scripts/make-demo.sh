@@ -15,7 +15,7 @@ FPS=${FPS:-12}
 OUT=docs/demo.gif
 
 mkdir -p docs
-PALETTE=$(mktemp -t clip-palette).png
+PALETTE=$(mktemp -t framecap-palette).png
 trap 'rm -f "$PALETTE"' EXIT
 
 FILTERS="setpts=PTS/$SPEED,fps=$FPS,scale=$WIDTH:-2:flags=lanczos"
