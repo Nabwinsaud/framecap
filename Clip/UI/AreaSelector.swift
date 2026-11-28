@@ -102,41 +102,65 @@ private struct AreaPickerView: View {
 
     private var toolbar: some View {
         HStack(spacing: 6) {
-            ForEach(Recorder.Aspect.allCases) { option in
-                Button(option.rawValue) {
-                    aspect = option
-                    rect = reshape(rect, to: option)
-                }
-                .buttonStyle(PickerChipStyle(selected: aspect == option))
-            }
-            Divider().frame(height: 18).padding(.horizontal, 4)
-            Text("\(Int(rect.width * scale) / 2 * 2) × \(Int(rect.height * scale) / 2 * 2)")
-                .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.85))
-                .frame(minWidth: 84)
-            Divider().frame(height: 18).padding(.horizontal, 4)
-            Button("Cancel") { onDone(nil, aspect) }
-                .keyboardShortcut(.cancelAction)
-                .buttonStyle(PickerChipStyle(selected: false))
-            Button { onDone(rect, aspect) } label: {
-                HStack(spacing: 6) {
-                    Circle().fill(.white).frame(width: 8, height: 8)
-                    Text("Record").font(.system(size: 13, weight: .semibold))
-                }
-                .padding(.horizontal, 14)
-                .frame(height: 30)
-                .foregroundStyle(.white)
-                .background(Capsule().fill(Color.red.gradient))
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.defaultAction)
+            aspectChips
+            separator
+            sizeLabel
+            separator
+            cancelButton
+            recordButton
         }
         .padding(6)
         .padding(.leading, 2)
         .background(Capsule().fill(Color.black.opacity(0.82)))
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
         .fixedSize()
+    }
+
+    private var aspectChips: some View {
+        ForEach(Recorder.Aspect.allCases) { option in
+            Button(option.rawValue) { select(option) }
+                .buttonStyle(PickerChipStyle(selected: aspect == option))
+        }
+    }
+
+    private var separator: some View {
+        Divider().frame(height: 18).padding(.horizontal, 4)
+    }
+
+    private var sizeLabel: some View {
+        let width = Int(rect.width * scale) / 2 * 2
+        let height = Int(rect.height * scale) / 2 * 2
+        return Text("\(width) × \(height)")
+            .font(.system(size: 12, weight: .semibold).monospacedDigit())
+            .foregroundStyle(.white.opacity(0.85))
+            .frame(minWidth: 84)
+    }
+
+    private var cancelButton: some View {
+        Button("Cancel") { onDone(nil, aspect) }
+            .keyboardShortcut(.cancelAction)
+            .buttonStyle(PickerChipStyle(selected: false))
+    }
+
+    private var recordButton: some View {
+        Button { onDone(rect, aspect) } label: {
+            HStack(spacing: 6) {
+                Circle().fill(.white).frame(width: 8, height: 8)
+                Text("Record").font(.system(size: 13, weight: .semibold))
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 30)
+            .foregroundStyle(.white)
+            .background(Capsule().fill(Color.red.gradient))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(.defaultAction)
+    }
+
+    private func select(_ option: Recorder.Aspect) {
+        aspect = option
+        rect = reshape(rect, to: option)
     }
 
     private var toolbarPosition: CGPoint {
