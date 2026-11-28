@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Clip is now called **Framecap**. The app, the repository and the Homebrew cask (`nabwinsaud/tap/framecap`) use the new name, and recordings go to `~/Movies/Framecap/`. The bundle ID changed, so macOS asks for permissions once more.
+- Recording file names always use a 24-hour time, even when the system uses a 12-hour clock.
+
 ## 0.2.0 (first public release)
 
 - Full Screen, Window and Area capture. Area is placed after pressing Record: drag to move, drag corners to resize, ratio presets 16:9, 9:16, 1:1 and 4:3.

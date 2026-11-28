@@ -1,16 +1,16 @@
 #!/bin/zsh
-# Builds Clip.app with only the Command Line Tools (no Xcode needed).
-#   ./build.sh                      -> build/Clip.app (ad-hoc signed)
+# Builds Framecap.app with only the Command Line Tools (no Xcode needed).
+#   ./build.sh                      -> build/Framecap.app (ad-hoc signed)
 #   ./build.sh install              -> also copies it to /Applications and launches it
 #   SIGN_ID="Apple Development: …"  -> sign with a specific identity ("-" = ad-hoc)
 #   ARCHS="arm64 x86_64"            -> universal binary (default: this Mac's architecture)
 set -euo pipefail
 cd "$(dirname "$0")"
 
-NAME=Clip
-BUNDLE_ID=io.github.nabwinsaud.clip
-VERSION=0.2.0
-BUILD_NUMBER=2
+NAME=Framecap
+BUNDLE_ID=io.github.nabwinsaud.framecap
+VERSION=0.2.1
+BUILD_NUMBER=3
 MIN_MACOS=15.0
 APP=build/$NAME.app
 
@@ -18,7 +18,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 
 ARCHS=${ARCHS:-$(uname -m)}
-SOURCES=($(find Clip -name '*.swift'))
+SOURCES=($(find Framecap -name '*.swift'))
 SLICES=()
 for arch in ${=ARCHS}; do
   swiftc -O -swift-version 6 -warnings-as-errors -parse-as-library \
@@ -37,11 +37,11 @@ cp Config/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist"
 
 # Stable signature = macOS remembers permissions across rebuilds. Prefer the local
-# "Clip Local Signing" certificate when present, else ad-hoc.
-if [[ -z "${SIGN_ID:-}" ]] && security find-certificate -c "Clip Local Signing" >/dev/null 2>&1; then
-  SIGN_ID="Clip Local Signing"
+# "Framecap Local Signing" certificate when present, else ad-hoc.
+if [[ -z "${SIGN_ID:-}" ]] && security find-certificate -c "Framecap Local Signing" >/dev/null 2>&1; then
+  SIGN_ID="Framecap Local Signing"
 fi
-codesign --force --options runtime --entitlements Config/Clip.entitlements \
+codesign --force --options runtime --entitlements Config/Framecap.entitlements \
   --sign "${SIGN_ID:--}" "$APP"
 echo "Built $APP"
 
