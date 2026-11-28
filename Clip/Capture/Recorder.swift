@@ -434,6 +434,9 @@ final class Recorder: ObservableObject {
 
     private static func fileName() -> String {
         let formatter = DateFormatter()
+        // POSIX locale: keeps the 24-hour format even when the system uses a 12-hour clock,
+        // which would otherwise add "pm" behind an invisible narrow space (awkward in Terminal).
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
         return "Recording \(formatter.string(from: Date())).mov"
     }
