@@ -26,6 +26,8 @@ Recordings are saved to `~/Movies/Framecap/`.
 brew install --cask nabwinsaud/tap/framecap
 ```
 
+If Homebrew says the tap isn't trusted, run `brew trust nabwinsaud/tap` first.
+
 Or download `Framecap-<version>.zip` from [Releases](https://github.com/Nabwinsaud/framecap/releases), unzip it and move Framecap to Applications. Framecap isn't notarized yet, so macOS blocks the first launch of a manual download. Run this once to allow it:
 
 ```sh
