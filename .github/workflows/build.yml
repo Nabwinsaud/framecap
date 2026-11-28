@@ -1,0 +1,24 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: swift --version
+
+      - name: Build universal app (Swift 6, warnings as errors)
+        run: SIGN_ID=- ARCHS="arm64 x86_64" ./build.sh
+
+      - name: Verify bundle
+        run: |
+          lipo -archs build/Clip.app/Contents/MacOS/Clip
+          plutil -lint build/Clip.app/Contents/Info.plist
+          codesign --verify --deep --strict build/Clip.app

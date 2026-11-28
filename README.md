@@ -1,5 +1,7 @@
 # Clip
 
+[![Build](https://github.com/Nabwinsaud/clip/actions/workflows/build.yml/badge.svg)](https://github.com/Nabwinsaud/clip/actions/workflows/build.yml)
+
 A free, open-source, native screen recorder for macOS. It's written in Swift with Apple frameworks only (ScreenCaptureKit, AVFoundation, SwiftUI): no Electron, no web views, no dependencies.
 
 <p align="center"><img src="docs/screenshot.png" width="520" alt="Clip's main window"></p>
