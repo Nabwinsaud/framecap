@@ -262,7 +262,7 @@ final class Recorder: ObservableObject {
     }
 
     func refreshWindows() async {
-        guard let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true) else { return }
+        guard let content = try? await Self.shareableContent(desktopWindows: false, onScreenOnly: true).value else { return }
         let me = getpid()
         windows = content.windows.compactMap { window in
             guard window.windowLayer == 0, window.frame.width > 120, window.frame.height > 80,
@@ -303,7 +303,7 @@ final class Recorder: ObservableObject {
     }
 
     private func makePlan() async throws -> Plan {
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+        let content = try await Self.shareableContent(desktopWindows: true, onScreenOnly: false).value
         let me = getpid()
         let bubbleID = camera.isVisible ? camera.windowID : nil
         let keep = content.windows.filter { $0.windowID == bubbleID }
@@ -415,6 +415,12 @@ final class Recorder: ObservableObject {
         frame.show(area.rect, recording: isActive)
     }
 
+    /// Fetches shareable content off the main actor and hands it back in a checked box.
+    /// (Older SDKs don't mark SCShareableContent as sendable; it's read-only and used on the main actor.)
+    private nonisolated static func shareableContent(desktopWindows: Bool, onScreenOnly: Bool) async throws -> Unchecked<SCShareableContent> {
+        Unchecked(value: try await SCShareableContent.excludingDesktopWindows(!desktopWindows, onScreenWindowsOnly: onScreenOnly))
+    }
+
     private nonisolated static func thumbnail(of url: URL) async -> CGImage? {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
         generator.appliesPreferredTrackTransform = true
@@ -431,4 +437,9 @@ final class Recorder: ObservableObject {
         formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
         return "Recording \(formatter.string(from: Date())).mov"
     }
+}
+
+/// Wraps a value we know is safe to hand across isolation domains.
+struct Unchecked<Value>: @unchecked Sendable {
+    let value: Value
 }
