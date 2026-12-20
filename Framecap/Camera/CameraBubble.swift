@@ -69,17 +69,12 @@ final class CameraBubble: ObservableObject {
     @Published var centerStage = Prefs.get("centerStage", true) {
         didSet { Prefs.set(centerStage, "centerStage"); applyCenterStage() }
     }
-    /// Google Meet-style blur behind you, done in-app. Off by default: it costs some CPU.
-    @Published var blurBackground = Prefs.get("blurBackground", false) {
-        didSet { Prefs.set(blurBackground, "blurBackground"); applyBlur() }
-    }
 
     private var panel: NSPanel?
     private var pointerTimer: Timer?
     private var hoverSince: Date?
     private var ticks = 0
     private var preview: AVCaptureVideoPreviewLayer?
-    private let blurLayer = CALayer()   // shows the blurred frames instead of the live preview
     private let camera = CameraSession()
 
     /// Stable once created: the panel is reused, never rebuilt.
@@ -120,7 +115,6 @@ final class CameraBubble: ObservableObject {
 
     private func startCamera() {
         camera.start(deviceID: deviceID, preset: quality.preset) { [weak self] in self?.applyMirror() }
-        applyBlur()
     }
 
     private func denied() {
@@ -244,13 +238,6 @@ final class CameraBubble: ObservableObject {
         preview.masksToBounds = true
         view.layer?.addSublayer(preview)
         self.preview = preview
-        blurLayer.contentsGravity = .resizeAspectFill
-        blurLayer.masksToBounds = true
-        blurLayer.isHidden = true
-        view.layer?.addSublayer(blurLayer)
-        camera.onBlurredFrame = { [weak self] image in
-            Task { @MainActor in self?.blurLayer.contents = image.value }
-        }
         panel.contentView = view
 
         if let screen = NSScreen.underMouse?.visibleFrame {
@@ -277,68 +264,24 @@ final class CameraBubble: ObservableObject {
         view.layer?.cornerRadius = radius
         preview.frame = view.bounds.insetBy(dx: border, dy: border)
         preview.cornerRadius = radius - border
-        blurLayer.frame = preview.frame
-        blurLayer.cornerRadius = preview.cornerRadius
         CATransaction.commit()
         panel.invalidateShadow()
     }
 
     private func applyMirror() {
         guard let connection = preview?.connection, connection.isVideoMirroringSupported else { return }
-        camera.setBlur(blurBackground, mirrored: mirrored)
         connection.automaticallyAdjustsVideoMirroring = false
         connection.isVideoMirrored = mirrored
     }
 
-    private func applyBlur() {
-        preview?.isHidden = blurBackground
-        blurLayer.isHidden = !blurBackground
-        if !blurBackground { blurLayer.contents = nil }   // no stale frame next time
-        camera.setBlur(blurBackground, mirrored: mirrored)
-    }
 }
 
 /// Owns the AVCaptureSession and touches it only on one serial queue, so the main
 /// thread never blocks and start/stop/switch can't run out of order.
-private final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+private final class CameraSession: @unchecked Sendable {
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "Framecap.camera")
     private var currentID: String?   // queue only
-
-    // Blur: frames go through BackgroundBlur only while the output is attached.
-    var onBlurredFrame: (@Sendable (Unchecked<CGImage>) -> Void)?   // set once, before start
-    private let output = AVCaptureVideoDataOutput()
-    private let videoQueue = DispatchQueue(label: "Framecap.camera.blur", qos: .userInteractive)
-    private let blur = BackgroundBlur()       // videoQueue only
-    private var mirrored = true               // videoQueue only
-
-    func setBlur(_ on: Bool, mirrored: Bool) {
-        videoQueue.async { [self] in self.mirrored = mirrored }
-        queue.async { [self] in
-            let attached = session.outputs.contains(output)
-            guard on != attached else { return }
-            session.beginConfiguration()
-            if on, session.canAddOutput(output) {
-            // The camera hardware scales frames down: blur and segmentation then work on 960x540.
-            output.videoSettings = [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-                kCVPixelBufferWidthKey as String: 960,
-                kCVPixelBufferHeightKey as String: 540,
-            ]
-                output.setSampleBufferDelegate(self, queue: videoQueue)
-                session.addOutput(output)
-            } else if !on {
-                session.removeOutput(output)
-            }
-            session.commitConfiguration()
-        }
-    }
-
-    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer),
-              let image = blur.render(pixels, mirrored: mirrored) else { return }
-        onBlurredFrame?(Unchecked(value: image))
-    }
 
     func start(deviceID: String, preset: AVCaptureSession.Preset, then done: @escaping @MainActor @Sendable () -> Void) {
         queue.async { [self] in

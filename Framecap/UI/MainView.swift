@@ -174,10 +174,7 @@ struct MainView: View {
             Text("Keeps your face centered. Works with Center Stage cameras, like an iPhone.")
                 .font(.caption).foregroundStyle(.secondary)
             Divider()
-            Toggle("Blur background", isOn: $camera.blurBackground)
-            Text("Blurs everything behind you, like Google Meet.")
-                .font(.caption).foregroundStyle(.secondary)
-            Button("More video effects…") { camera.showEffects() }
+            Button("Video effects…") { camera.showEffects() }
             if camera.accessDenied {
                 Text("Camera access is off: System Settings → Privacy & Security → Camera.")
                     .font(.caption).foregroundStyle(.red)
