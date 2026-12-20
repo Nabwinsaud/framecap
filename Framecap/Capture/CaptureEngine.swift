@@ -28,7 +28,6 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
 
     /// Called when the system stops the stream (e.g. "Stop Sharing" in the menu bar).
     var onStreamStopped: (@Sendable (Error) -> Void)?
-    var hasTwoAudioTracks: Bool { systemInput != nil && micInput != nil }
 
     private let queue = DispatchQueue(label: "Framecap.capture", qos: .userInteractive)
     private let url: URL

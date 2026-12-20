@@ -103,6 +103,7 @@ final class Recorder: ObservableObject {
     let camera: CameraBubble
     private var engine: CaptureEngine?
     private var finalURL: URL?
+    private var cleansVoice = false   // run Voice Isolation over the mic after recording
     private var startedAt = Date()
     private var pausedAt: Date?
     private var pausedTotal: TimeInterval = 0
@@ -170,6 +171,7 @@ final class Recorder: ObservableObject {
 
             self.engine = engine
             finalURL = plan.finalURL
+            cleansVoice = plan.options.mic?.noiseReduction == true
             startedAt = Date()
             pausedAt = nil
             pausedTotal = 0
@@ -204,7 +206,7 @@ final class Recorder: ObservableObject {
         controlBar.hide()
         do {
             let raw = try await engine.stop()
-            let url = await finalize(raw, mix: engine.hasTwoAudioTracks)
+            let url = await finalize(raw)
             await show(url)
         } catch {
             lastError = error.localizedDescription
@@ -377,8 +379,9 @@ final class Recorder: ObservableObject {
         let name = Self.fileName()
         let finalURL = Self.folder.appendingPathComponent(name)
         // With two audio sources we record to a hidden temp file, then merge the audio into the final one.
-        let twoTracks = includeMic && includeSystemAudio
-        let url = twoTracks ? Self.folder.appendingPathComponent(".\(UUID().uuidString).mov") : finalURL
+        // Two audio tracks get mixed, and a noise-reduced mic gets cleaned, after recording.
+        let postProcess = includeMic && (includeSystemAudio || noiseReduction)
+        let url = postProcess ? Self.folder.appendingPathComponent(".\(UUID().uuidString).mov") : finalURL
         let mic = includeMic ? MicCapture.Options(deviceUID: micID.isEmpty ? nil : micID, noiseReduction: noiseReduction) : nil
         let options = CaptureEngine.Options(url: url, width: width, height: height, fps: fps,
                                             systemAudio: includeSystemAudio, mic: mic)
@@ -386,10 +389,17 @@ final class Recorder: ObservableObject {
                     screen: NSScreen.with(id: display.displayID))
     }
 
-    private func finalize(_ raw: URL, mix: Bool) async -> URL {
-        guard mix, let finalURL, raw != finalURL else { return raw }
+    private func finalize(_ raw: URL) async -> URL {
+        guard let finalURL, raw != finalURL else { return raw }
         do {
-            try await AudioMixdown.run(source: raw, destination: finalURL)
+            do {
+                guard cleansVoice else { throw VoiceIsolation.IsolationError.unavailable }
+                try await VoiceIsolation.run(source: raw, destination: finalURL)
+            } catch {
+                // No extra cleanup this time; still merge the tracks.
+                try? FileManager.default.removeItem(at: finalURL)
+                try await AudioMixdown.run(source: raw, destination: finalURL)
+            }
             try? FileManager.default.removeItem(at: raw)
         } catch {
             // Never lose a recording: keep the two-track file instead.
