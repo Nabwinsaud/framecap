@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Releases are now signed with one fixed certificate, so macOS keeps the Screen Recording, Camera and Microphone permissions across updates. You need to allow them one last time after installing 0.2.3.
+
 ## 0.2.2
 
 - The camera bubble moves out of the way: when your pointer rests on it, it slides to the other side of the screen. A quick pass doesn't trigger it, so you can still drag it.
