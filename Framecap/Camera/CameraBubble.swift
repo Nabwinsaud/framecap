@@ -17,6 +17,12 @@ final class CameraBubble: ObservableObject {
         }
     }
 
+    enum Quality: String, CaseIterable, Identifiable {
+        case hd720 = "720p", hd1080 = "1080p"
+        var id: Self { self }
+        var preset: AVCaptureSession.Preset { self == .hd720 ? .hd1280x720 : .hd1920x1080 }
+    }
+
     enum Shape: String, CaseIterable, Identifiable {
         case square = "Square", circle = "Circle", rectangle = "Rectangle"
         var id: Self { self }
@@ -37,7 +43,7 @@ final class CameraBubble: ObservableObject {
     @Published var deviceID = Prefs.get("cameraID", "") {
         didSet {
             Prefs.set(deviceID, "cameraID")
-            if isVisible { camera.start(deviceID: deviceID) { [weak self] in self?.applyMirror() } }
+            if isVisible { startCamera() }
         }
     }
     @Published var size = Size(rawValue: Prefs.get("bubbleSize", "")) ?? .medium {
@@ -46,11 +52,29 @@ final class CameraBubble: ObservableObject {
     @Published var shape = Shape(rawValue: Prefs.get("bubbleShape", "")) ?? .square {
         didSet { Prefs.set(shape.rawValue, "bubbleShape"); layout() }
     }
+    @Published var quality = Quality(rawValue: Prefs.get("cameraQuality", "")) ?? .hd1080 {
+        didSet {
+            Prefs.set(quality.rawValue, "cameraQuality")
+            if isVisible { startCamera() }
+        }
+    }
     @Published var mirrored = Prefs.get("mirrored", true) {
         didSet { Prefs.set(mirrored, "mirrored"); applyMirror() }
     }
+    /// Slide to the other side when the pointer rests on the bubble (you're working under it).
+    @Published var avoidsPointer = Prefs.get("avoidsPointer", true) {
+        didSet { Prefs.set(avoidsPointer, "avoidsPointer") }
+    }
+    /// Center Stage: the camera follows and frames your face. Only some cameras support it.
+    @Published var centerStage = Prefs.get("centerStage", true) {
+        didSet { Prefs.set(centerStage, "centerStage"); applyCenterStage() }
+    }
+    /// Portrait (background blur) can only be switched by the user in the system panel.
+    var backgroundBlurOn: Bool { AVCaptureDevice.isPortraitEffectEnabled }
 
     private var panel: NSPanel?
+    private var pointerTimer: Timer?
+    private var hoverSince: Date?
     private var preview: AVCaptureVideoPreviewLayer?
     private let camera = CameraSession()
 
@@ -77,8 +101,17 @@ final class CameraBubble: ObservableObject {
         self.panel = panel
         layout()
         panel.orderFrontRegardless()
-        camera.start(deviceID: deviceID) { [weak self] in self?.applyMirror() }
+        applyCenterStage()
+        startCamera()
         isVisible = true
+        pointerTimer?.invalidate()
+        pointerTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.dodgePointer() }
+        }
+    }
+
+    private func startCamera() {
+        camera.start(deviceID: deviceID, preset: quality.preset) { [weak self] in self?.applyMirror() }
     }
 
     private func denied() {
@@ -87,9 +120,39 @@ final class CameraBubble: ObservableObject {
     }
 
     func hide() {
+        pointerTimer?.invalidate()
+        pointerTimer = nil
         panel?.orderOut(nil)
         camera.stop()
         isVisible = false
+    }
+
+    /// The half-second wait lets you still grab the bubble and drag it.
+    private func dodgePointer() {
+        guard avoidsPointer, let panel, let screen = panel.screen?.visibleFrame,
+              NSEvent.pressedMouseButtons == 0,
+              panel.frame.insetBy(dx: -20, dy: -20).contains(NSEvent.mouseLocation)
+        else { hoverSince = nil; return }
+        guard let since = hoverSince else { hoverSince = Date(); return }
+        guard Date().timeIntervalSince(since) > 0.5 else { return }
+        hoverSince = nil
+        panel.setFrame(Self.dodged(panel.frame, from: NSEvent.mouseLocation, in: screen), display: true, animate: true)
+    }
+
+    /// Mirrors left↔right; if the bubble sits in the middle, flips top↔bottom instead.
+    static func dodged(_ frame: CGRect, from pointer: CGPoint, in screen: CGRect) -> CGRect {
+        var f = frame
+        f.origin.x = screen.minX + screen.maxX - frame.maxX
+        if f.insetBy(dx: -20, dy: -20).contains(pointer) {
+            f.origin.x = frame.minX
+            f.origin.y = screen.minY + screen.maxY - frame.maxY
+        }
+        return f
+    }
+
+    private func applyCenterStage() {
+        AVCaptureDevice.centerStageControlMode = .cooperative   // app and Control Center can both change it
+        AVCaptureDevice.isCenterStageEnabled = centerStage
     }
 
     /// System panel with Center Stage, Portrait, Studio Light and other camera effects.
@@ -163,9 +226,9 @@ private final class CameraSession: @unchecked Sendable {
     private let queue = DispatchQueue(label: "Framecap.camera")
     private var currentID: String?   // queue only
 
-    func start(deviceID: String, then done: @escaping @MainActor @Sendable () -> Void) {
+    func start(deviceID: String, preset: AVCaptureSession.Preset, then done: @escaping @MainActor @Sendable () -> Void) {
         queue.async { [self] in
-            configure(deviceID)
+            configure(deviceID, preset)
             if !session.isRunning { session.startRunning() }
             Task { @MainActor in done() }
         }
@@ -177,19 +240,22 @@ private final class CameraSession: @unchecked Sendable {
         }
     }
 
-    private func configure(_ id: String) {
+    private func configure(_ id: String, _ preset: AVCaptureSession.Preset) {
         let device = (id.isEmpty ? nil : AVCaptureDevice(uniqueID: id))
             ?? AVCaptureDevice.systemPreferredCamera
             ?? AVCaptureDevice.default(for: .video)
-        guard let device, device.uniqueID != currentID,
-              let input = try? AVCaptureDeviceInput(device: device) else { return }
+        guard let device else { return }
         session.beginConfiguration()
-        session.inputs.forEach(session.removeInput)
-        if session.canAddInput(input) {
-            session.addInput(input)
-            currentID = device.uniqueID
+        if device.uniqueID != currentID, let input = try? AVCaptureDeviceInput(device: device) {
+            session.inputs.forEach(session.removeInput)
+            if session.canAddInput(input) {
+                session.addInput(input)
+                currentID = device.uniqueID
+            }
         }
-        session.sessionPreset = session.canSetSessionPreset(.hd1920x1080) ? .hd1920x1080 : .high
+        // Set after the input: what a session can do depends on its camera.
+        let wanted = session.canSetSessionPreset(preset) ? preset : .high
+        if session.sessionPreset != wanted { session.sessionPreset = wanted }
         session.commitConfiguration()
     }
 }

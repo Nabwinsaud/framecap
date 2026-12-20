@@ -158,14 +158,24 @@ struct MainView: View {
                 }
                 .labelsHidden().pickerStyle(.segmented)
             }
-            Toggle("Mirror", isOn: $camera.mirrored)
-            Divider()
-            Button {
-                camera.showEffects()
-            } label: {
-                Label("Video Effects…", systemImage: "wand.and.stars")
+            OptionRow("Quality") {
+                Picker("", selection: $camera.quality) {
+                    ForEach(CameraBubble.Quality.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .labelsHidden().pickerStyle(.segmented)
             }
-            Text("Center Stage keeps you framed. Portrait blurs the background.")
+            Toggle("Mirror", isOn: $camera.mirrored)
+            Toggle("Move out of the way", isOn: $camera.avoidsPointer)
+            Text("Slides to the other side when your pointer rests on it.")
+                .font(.caption).foregroundStyle(.secondary)
+            Toggle("Auto-framing (Center Stage)", isOn: $camera.centerStage)
+            Text("Keeps your face centered. Works with Center Stage cameras, like an iPhone.")
+                .font(.caption).foregroundStyle(.secondary)
+            Divider()
+            OptionRow("Blur background") {
+                Button(camera.backgroundBlurOn ? "On · Change…" : "Turn On…") { camera.showEffects() }
+            }
+            Text("macOS turns this on in its Video Effects panel: choose Portrait.")
                 .font(.caption).foregroundStyle(.secondary)
             if camera.accessDenied {
                 Text("Camera access is off: System Settings → Privacy & Security → Camera.")
