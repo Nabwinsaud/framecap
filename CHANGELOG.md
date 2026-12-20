@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2
+
+- The camera bubble moves out of the way: when your pointer rests on it, it slides to the other side of the screen. A quick pass doesn't trigger it, so you can still drag it.
+- Auto-framing (Center Stage) keeps your face centered on cameras that support it.
+- Blur background shows whether Portrait is on and opens the macOS Video Effects panel to turn it on.
+- Camera quality: 720p or 1080p (default).
+
 ## 0.2.1
 
 - Clip is now called **Framecap**. The app, the repository and the Homebrew cask (`nabwinsaud/tap/framecap`) use the new name, and recordings go to `~/Movies/Framecap/`. The bundle ID changed, so macOS asks for permissions once more.

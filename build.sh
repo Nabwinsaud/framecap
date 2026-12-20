@@ -9,8 +9,8 @@ cd "$(dirname "$0")"
 
 NAME=Framecap
 BUNDLE_ID=io.github.nabwinsaud.framecap
-VERSION=0.2.1
-BUILD_NUMBER=3
+VERSION=0.2.2
+BUILD_NUMBER=4
 MIN_MACOS=15.0
 APP=build/$NAME.app
 
