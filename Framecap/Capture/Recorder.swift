@@ -192,6 +192,12 @@ final class Recorder: ObservableObject {
         if let url = URL(string: url) { NSWorkspace.shared.open(url) }
     }
 
+    /// Makes a file (a new recording or an edited copy) the one shown under the controls.
+    func show(_ url: URL) async {
+        lastRecording = url
+        lastThumbnail = await Self.thumbnail(of: url).map { NSImage(cgImage: $0, size: .zero) }
+    }
+
     func stop() async {
         guard isActive, let engine else { return }
         phase = .finishing
@@ -199,8 +205,7 @@ final class Recorder: ObservableObject {
         do {
             let raw = try await engine.stop()
             let url = await finalize(raw, mix: engine.hasTwoAudioTracks)
-            lastRecording = url
-            lastThumbnail = await Self.thumbnail(of: url).map { NSImage(cgImage: $0, size: .zero) }
+            await show(url)
         } catch {
             lastError = error.localizedDescription
         }

@@ -69,13 +69,17 @@ final class CameraBubble: ObservableObject {
     @Published var centerStage = Prefs.get("centerStage", true) {
         didSet { Prefs.set(centerStage, "centerStage"); applyCenterStage() }
     }
-    /// Portrait (background blur) can only be switched by the user in the system panel.
-    var backgroundBlurOn: Bool { AVCaptureDevice.isPortraitEffectEnabled }
+    /// Google Meet-style blur behind you, done in-app. Off by default: it costs some CPU.
+    @Published var blurBackground = Prefs.get("blurBackground", false) {
+        didSet { Prefs.set(blurBackground, "blurBackground"); applyBlur() }
+    }
 
     private var panel: NSPanel?
     private var pointerTimer: Timer?
     private var hoverSince: Date?
+    private var ticks = 0
     private var preview: AVCaptureVideoPreviewLayer?
+    private let blurLayer = CALayer()   // shows the blurred frames instead of the live preview
     private let camera = CameraSession()
 
     /// Stable once created: the panel is reused, never rebuilt.
@@ -100,18 +104,23 @@ final class CameraBubble: ObservableObject {
         let panel = self.panel ?? makePanel()
         self.panel = panel
         layout()
+        moveOffFloatingWindows(panel)
         panel.orderFrontRegardless()
         applyCenterStage()
         startCamera()
         isVisible = true
         pointerTimer?.invalidate()
         pointerTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.dodgePointer() }
+            MainActor.assumeIsolated {
+                self?.dodgePointer()
+                self?.watchFloatingWindows()
+            }
         }
     }
 
     private func startCamera() {
         camera.start(deviceID: deviceID, preset: quality.preset) { [weak self] in self?.applyMirror() }
+        applyBlur()
     }
 
     private func denied() {
@@ -136,7 +145,60 @@ final class CameraBubble: ObservableObject {
         guard let since = hoverSince else { hoverSince = Date(); return }
         guard Date().timeIntervalSince(since) > 0.5 else { return }
         hoverSince = nil
-        panel.setFrame(Self.dodged(panel.frame, from: NSEvent.mouseLocation, in: screen), display: true, animate: true)
+        let busy = Self.floatingWindowFrames(excluding: panel.windowNumber)
+        var target = Self.dodged(panel.frame, from: NSEvent.mouseLocation, in: screen)
+        if busy.contains(where: { $0.intersects(target) }),
+           let free = Self.freeCorner(for: target.size, in: screen, avoiding: busy + [panel.frame]) {
+            target = free
+        }
+        panel.setFrame(target, display: true, animate: true)
+    }
+
+    /// Once a second: if a picture-in-picture or other floating window moved onto the bubble, step aside.
+    private func watchFloatingWindows() {
+        ticks &+= 1
+        guard ticks % 10 == 0, let panel, NSEvent.pressedMouseButtons == 0 else { return }
+        moveOffFloatingWindows(panel, animate: true)
+    }
+
+    /// Picture-in-picture videos and other floating windows also like the bottom-right corner:
+    /// if one is in the way, take the first free corner instead.
+    private func moveOffFloatingWindows(_ panel: NSPanel, animate: Bool = false) {
+        guard let screen = (panel.screen ?? NSScreen.underMouse)?.visibleFrame else { return }
+        let busy = Self.floatingWindowFrames(excluding: panel.windowNumber)
+        guard busy.contains(where: { $0.intersects(panel.frame) }) else { return }
+        if let free = Self.freeCorner(for: panel.frame.size, in: screen, avoiding: busy) {
+            panel.setFrame(free, display: true, animate: animate)
+        }
+    }
+
+    /// Bottom-right, bottom-left, top-right, top-left.
+    static func freeCorner(for size: CGSize, in screen: CGRect, avoiding busy: [CGRect]) -> CGRect? {
+        let m: CGFloat = 40
+        let left = screen.minX + m, right = screen.maxX - m - size.width
+        let bottom = screen.minY + m, top = screen.maxY - m - size.height
+        return [(right, bottom), (left, bottom), (right, top), (left, top)]
+            .map { CGRect(x: $0.0, y: $0.1, width: size.width, height: size.height) }
+            .first { corner in !busy.contains { $0.intersects(corner) } }
+    }
+
+    /// Other apps' floating windows (picture-in-picture and the like), in AppKit coordinates.
+    private static func floatingWindowFrames(excluding id: Int) -> [CGRect] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        let primaryTop = NSScreen.screens.first?.frame.maxY ?? 0
+        let me = Int(ProcessInfo.processInfo.processIdentifier)
+        return list.compactMap { window in
+            guard let layer = window[kCGWindowLayer as String] as? Int, (1..<Int(CGWindowLevelForKey(.mainMenuWindow))).contains(layer),
+                  (window[kCGWindowOwnerPID as String] as? Int) != me,
+                  (window[kCGWindowNumber as String] as? Int) != id,
+                  (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                  let dict = window[kCGWindowBounds as String] as? NSDictionary,
+                  let cg = CGRect(dictionaryRepresentation: dict as CFDictionary),
+                  cg.width < 1200   // skip full-screen system overlays
+            else { return nil }
+            return CGRect(x: cg.minX, y: primaryTop - cg.maxY, width: cg.width, height: cg.height)
+        }
     }
 
     /// Mirrors left↔right; if the bubble sits in the middle, flips top↔bottom instead.
@@ -182,10 +244,17 @@ final class CameraBubble: ObservableObject {
         preview.masksToBounds = true
         view.layer?.addSublayer(preview)
         self.preview = preview
+        blurLayer.contentsGravity = .resizeAspectFill
+        blurLayer.masksToBounds = true
+        blurLayer.isHidden = true
+        view.layer?.addSublayer(blurLayer)
+        camera.onBlurredFrame = { [weak self] image in
+            Task { @MainActor in self?.blurLayer.contents = image.value }
+        }
         panel.contentView = view
 
         if let screen = NSScreen.underMouse?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: screen.minX + 40, y: screen.minY + 40))   // bottom-left
+            panel.setFrameOrigin(NSPoint(x: screen.maxX - 40 - d, y: screen.minY + 40))   // bottom-right
         }
         return panel
     }
@@ -208,23 +277,68 @@ final class CameraBubble: ObservableObject {
         view.layer?.cornerRadius = radius
         preview.frame = view.bounds.insetBy(dx: border, dy: border)
         preview.cornerRadius = radius - border
+        blurLayer.frame = preview.frame
+        blurLayer.cornerRadius = preview.cornerRadius
         CATransaction.commit()
         panel.invalidateShadow()
     }
 
     private func applyMirror() {
         guard let connection = preview?.connection, connection.isVideoMirroringSupported else { return }
+        camera.setBlur(blurBackground, mirrored: mirrored)
         connection.automaticallyAdjustsVideoMirroring = false
         connection.isVideoMirrored = mirrored
+    }
+
+    private func applyBlur() {
+        preview?.isHidden = blurBackground
+        blurLayer.isHidden = !blurBackground
+        if !blurBackground { blurLayer.contents = nil }   // no stale frame next time
+        camera.setBlur(blurBackground, mirrored: mirrored)
     }
 }
 
 /// Owns the AVCaptureSession and touches it only on one serial queue, so the main
 /// thread never blocks and start/stop/switch can't run out of order.
-private final class CameraSession: @unchecked Sendable {
+private final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "Framecap.camera")
     private var currentID: String?   // queue only
+
+    // Blur: frames go through BackgroundBlur only while the output is attached.
+    var onBlurredFrame: (@Sendable (Unchecked<CGImage>) -> Void)?   // set once, before start
+    private let output = AVCaptureVideoDataOutput()
+    private let videoQueue = DispatchQueue(label: "Framecap.camera.blur", qos: .userInteractive)
+    private let blur = BackgroundBlur()       // videoQueue only
+    private var mirrored = true               // videoQueue only
+
+    func setBlur(_ on: Bool, mirrored: Bool) {
+        videoQueue.async { [self] in self.mirrored = mirrored }
+        queue.async { [self] in
+            let attached = session.outputs.contains(output)
+            guard on != attached else { return }
+            session.beginConfiguration()
+            if on, session.canAddOutput(output) {
+            // The camera hardware scales frames down: blur and segmentation then work on 960x540.
+            output.videoSettings = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: 960,
+                kCVPixelBufferHeightKey as String: 540,
+            ]
+                output.setSampleBufferDelegate(self, queue: videoQueue)
+                session.addOutput(output)
+            } else if !on {
+                session.removeOutput(output)
+            }
+            session.commitConfiguration()
+        }
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer),
+              let image = blur.render(pixels, mirrored: mirrored) else { return }
+        onBlurredFrame?(Unchecked(value: image))
+    }
 
     func start(deviceID: String, preset: AVCaptureSession.Preset, then done: @escaping @MainActor @Sendable () -> Void) {
         queue.async { [self] in

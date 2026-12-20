@@ -16,7 +16,9 @@ struct MainView: View {
             footer
             if let error = recorder.lastError { errorBanner(error) }
             if let url = recorder.lastRecording {
-                LastRecordingStrip(url: url, thumbnail: recorder.lastThumbnail)
+                LastRecordingStrip(url: url, thumbnail: recorder.lastThumbnail) {
+                    Editor.open(url) { saved in Task { await recorder.show(saved) } }
+                }
             }
         }
         .padding(.horizontal, 18)
@@ -172,11 +174,10 @@ struct MainView: View {
             Text("Keeps your face centered. Works with Center Stage cameras, like an iPhone.")
                 .font(.caption).foregroundStyle(.secondary)
             Divider()
-            OptionRow("Blur background") {
-                Button(camera.backgroundBlurOn ? "On · Change…" : "Turn On…") { camera.showEffects() }
-            }
-            Text("macOS turns this on in its Video Effects panel: choose Portrait.")
+            Toggle("Blur background", isOn: $camera.blurBackground)
+            Text("Blurs everything behind you, like Google Meet.")
                 .font(.caption).foregroundStyle(.secondary)
+            Button("More video effects…") { camera.showEffects() }
             if camera.accessDenied {
                 Text("Camera access is off: System Settings → Privacy & Security → Camera.")
                     .font(.caption).foregroundStyle(.red)
@@ -419,6 +420,7 @@ private struct Chip: View {
 private struct LastRecordingStrip: View {
     let url: URL
     let thumbnail: NSImage?
+    let onEdit: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
@@ -442,6 +444,7 @@ private struct LastRecordingStrip: View {
                     .font(.callout).lineLimit(1).truncationMode(.middle)
             }
             Spacer(minLength: 4)
+            IconButton(icon: "scissors", help: "Trim or add music", action: onEdit)
             IconButton(icon: "doc.on.doc", help: "Copy video (paste into Slack, Mail…)") {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.writeObjects([url as NSURL])
